@@ -1,7 +1,10 @@
 ---
 title: Coming from Lume
 description: What changes when a Lume (or Eleventy) site moves to ombryt.
-nav_order: 8
+nav_title: From Lume or Eleventy
+parent: Migrating to ombryt
+grand_parent: Guide
+nav_order: 6
 ---
 
 ombryt took a lot from [Lume](https://lume.land) and [Eleventy](https://www.11ty.dev): the data cascade, layouts
@@ -53,4 +56,5 @@ Layouts keep their names (`post.njk` is fine) and their front matter `layout:` c
 - No anchor link is wrapped around heading text; `markdown.heading_anchors = true` adds a `#` link after it.
 - Highlighted code has `hl-` classes and a generated stylesheet, instead of highlight.js classes.
 - Dates are formatted with strftime patterns instead of date-fns ones.
-- There are no JavaScript plugins. Things that needed code (an `llms.txt`, a tag archive) are template pages.
+- There are no JavaScript plugins. Things that needed code (a tag archive) are template pages, and
+  [`llms.txt`](/guide/seo-and-ai/#markdown-for-ai-agents) is built in.

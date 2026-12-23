@@ -1,14 +1,47 @@
 ---
 title: Documentation sites
 description: The built-in docs theme, and a reusable GitHub workflow that publishes a project's docs to GitHub Pages.
-nav_order: 7
+nav_order: 8
 ---
 
-ombryt has a built-in theme for documentation. A project needs a folder of markdown and four lines of
-configuration; the theme brings the layout, the navigation, search, highlighting and light and dark modes. These
-pages are made with it.
+ombryt has a built-in theme for documentation. A project needs a folder of markdown; the theme brings the layout,
+the navigation, search, highlighting and light and dark modes. These pages are made with it.
 
-## Start
+## A folder you already have
+
+```sh
+ombryt serve docs
+```
+
+A folder of markdown needs no configuration and no front matter. When there is no `src/` in it, ombryt uses the folder
+as it is, with the docs theme:
+
+- `README.md` is the front page, or the index page of its directory, unless there is an `index.md`. A directory
+  without either gets a page that lists what is in it.
+- A page's title is its first `#` heading. Without one, or when the heading is the same on several pages, it comes
+  from the file name: `02-getting-started.md` is "Getting started".
+- The navigation follows the directories, in the order of the file names. `nav_order`, `parent` and the other fields
+  [below](#navigation) still work where you want something else.
+- Links work as on GitHub: [relative paths](/guide/content/#links-between-files), directories, `/docs/usage.md` from
+  the root of the repository, and `#fragments`, as headings get the ids that GitHub gives them.
+
+The site's title is the front page's. To set it, and the address, add an `ombryt.toml` to the folder:
+
+```toml
+[site]
+url = "https://docs.example.com"
+title = "My Project"
+```
+
+The site is written to `_site/` in the folder; add that to `.gitignore`. All other files in the folder are copied to
+the site, except those whose names start with `.` or `_`, and `node_modules`.
+
+Links to files outside of the folder, such as `../CONTRIBUTING.md`, need to know [where the repository
+is](/guide/content/#links-between-files): `repo_url` under `[build]`.
+
+A project with a `src/` can have the same with [`build.infer`](/reference/configuration/#build).
+
+## Start from scratch
 
 ```sh
 ombryt init docs --theme docs
@@ -32,7 +65,8 @@ docs/
 
 ## Navigation
 
-Every page with a `title` is in the sidebar. The front matter decides where:
+In a project with a `src/`, every page with a `title` is in the sidebar. The front matter decides
+where:
 
 ```markdown
 ---
@@ -61,7 +95,7 @@ each page follow the same order. Other fields the theme reads:
 `src/_data.yaml` has the links:
 
 ```yaml
-top_links:            # in the header
+top_links:            # in the header; in the menu on narrow screens
   - title: GitHub
     url: https://github.com/you/project
 nav_links:            # below the navigation
@@ -106,16 +140,19 @@ jobs:
       path: docs
 ```
 
+Docs that have never been checked often have a few broken links, and those stop the workflow. `ombryt build docs` lists
+them; `strict: false` under `with:` publishes anyway.
+
 Then pick "GitHub Actions" as the source under Settings → Pages. A custom domain is set there as well, with a
 `CNAME` DNS record pointing at `<user>.github.io`.
 
 | Input | Default | |
 | ----- | ------- | - |
-| `path` | `docs` | the directory with `ombryt.toml` |
-| `version` | `latest` | the ombryt version, such as `0.1.2` |
+| `path` | `docs` | the directory with `ombryt.toml`, or [a folder of markdown](#a-folder-you-already-have) |
+| `version` | `latest` | the ombryt version, such as `0.2.1` |
 | `strict` | `true` | fail on broken links |
 | `deploy` | `true` | `false` builds (and checks) without deploying, for pull requests |
-| `url` | the site's | override `site.url`, e.g. for a preview |
+| `url` | the site's | override `site.url`, e.g. for a preview. Without either, the address GitHub Pages has for the repository |
 
 With `deploy: false` the workflow is a check that the docs build, which suits pull requests:
 
@@ -145,12 +182,12 @@ steps:
 
 | Input | Default | What it does |
 | ----- | ------- | ------------ |
-| `version` | `latest` | the version to install, such as `0.1.2` |
+| `version` | `latest` | the version to install, such as `0.2.1` |
 | `verify-attestation` | `true` | check the build provenance with `gh attestation verify` |
 | `token` | `github.token` | the token `gh` uses for that check |
 
 The installed version is in the `version` output. It works on Linux (x64, ARM64), macOS (ARM64, x64) and Windows
-(x64) runners. A self-hosted runner needs `bash`, `curl`, `tar` (or `unzip` on Windows), `sha256sum` or `shasum`,
+(x64) runners. A self-hosted runner needs `bash`, `curl`, `tar`, `sha256sum` or `shasum`,
 and `gh` unless `verify-attestation` is `false`.
 
 `@v0` follows the newest 0.x release, and before 1.0 a minor release can change behaviour; set `version` for builds

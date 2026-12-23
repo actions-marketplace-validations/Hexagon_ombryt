@@ -1,7 +1,7 @@
 # ombryt
 
-A fast static site generator in a single binary. Markdown and Jinja templates in, a complete site out: feeds, a
-sitemap, meta tags, a search index, syntax highlighting and checked links, with nothing else to install.
+A fast static site generator in a single binary. Markdown and Jinja templates in, a complete site out: SEO
+tags, a sitemap, `llms.txt`, feeds, a search index, syntax highlighting and checked links, with nothing else to install.
 
 ```sh
 ombryt init my-site && cd my-site
@@ -20,12 +20,15 @@ The name is Swedish: *ombrytning* is the step in printing where text is laid out
 - **A data cascade**: `_data.yaml` per directory, merged with front matter.
 - **Clean URLs** from file names, with dates taken from `2026-11-27_title.md`.
 - **Syntax highlighting** at build time, 200+ languages, light and dark themes, as CSS classes.
-- **Feeds** (RSS, Atom, JSON Feed), **a sitemap**, **Open Graph and Twitter tags**.
+- **For AI agents**: [a markdown version of every page, `llms.txt` and `llms-full.txt`](https://ombryt.56k.guru/guide/seo-and-ai/).
+- **For search engines**: a sitemap, canonical links, `robots.txt`, JSON-LD, Open Graph and Twitter tags.
+- **Feeds**: RSS, Atom and JSON Feed.
 - **A JSON search index** for client-side search.
 - **Taxonomy pages** (one page per tag), **drafts**, **inlined CSS and JS**.
 - **A link check** of every internal link and `#fragment`, on every build.
 - **A dev server** that rebuilds and reloads the browser in milliseconds.
-- **A docs theme**: a documentation site from a folder of markdown, and a reusable GitHub workflow that publishes it.
+- **A docs theme**: `ombryt serve docs` makes a site of the markdown a repository already has, without configuration,
+  and a reusable GitHub workflow publishes it.
 
 A 150-page blog builds in about 0.6 seconds.
 
@@ -39,6 +42,11 @@ cargo install ombryt --locked
 
 Release archives are signed with Sigstore and have build provenance attestations;
 [Releases](https://ombryt.56k.guru/reference/releases/) explains how to check them.
+
+## Coming from another generator
+
+[A script](https://ombryt.56k.guru/guide/migrating/) moves a site from MkDocs, Docusaurus, VitePress, Jekyll or Hugo.
+[Alternatives](https://ombryt.56k.guru/guide/alternatives/) says when another generator is the better choice.
 
 ## GitHub Actions
 
@@ -57,7 +65,7 @@ checks its build provenance with `gh attestation verify`.
 
 | Input | Default | What it does |
 | ----- | ------- | ------------ |
-| `version` | `latest` | the version to install, such as `0.1.2` |
+| `version` | `latest` | the version to install, such as `0.2.1` |
 | `verify-attestation` | `true` | check the build provenance; needs `gh` on the runner |
 | `token` | `github.token` | the token `gh` uses for the provenance check |
 
@@ -66,11 +74,11 @@ checks its build provenance with `gh attestation verify`.
 | `version` | the installed version |
 
 It runs on Linux (x64, ARM64), macOS (ARM64, x64) and Windows (x64) runners. GitHub's hosted runners have all it
-needs; a self-hosted runner needs `bash`, `curl`, `tar` (or `unzip` on Windows), `sha256sum` or `shasum`, and `gh`
+needs; a self-hosted runner needs `bash`, `curl`, `tar`, `sha256sum` or `shasum`, and `gh`
 unless `verify-attestation` is `false`.
 
 `@v0` follows the newest 0.x release. Before 1.0, a minor release can change behaviour; pin a version
-(`version: 0.1.2`) for builds that must not change.
+(`version: 0.2.1`) for builds that must not change.
 
 For documentation sites there is also a reusable workflow that builds and publishes to GitHub Pages; see
 [Docs sites](https://ombryt.56k.guru/guide/docs-sites/).

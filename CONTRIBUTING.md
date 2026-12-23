@@ -3,12 +3,15 @@
 ## Where things are
 
 - `src/`: the generator. `build.rs` runs a build from start to end; `content.rs` reads the source tree,
-  `markdown.rs` and `highlight.rs` make HTML, `render.rs` has the templates and `search`, `output.rs` post-processes
-  pages and writes feeds, the sitemap, the search index and the link check. `serve.rs` is the dev server.
+  `markdown.rs` and `highlight.rs` make HTML, `links.rs` resolves relative links between source files,
+  `infer.rs` does without front matter for plain folders of markdown, `render.rs` has the templates and `search`,
+  `output.rs` post-processes pages and writes feeds, the sitemap, the search index and the link check. `serve.rs` is
+  the dev server.
 - `themes/`: built-in themes, embedded in the binary (listed in `src/theme.rs`).
 - `starter/`, `starter-docs/`: what `ombryt init` writes, also embedded.
 - `docs/`: the documentation, on the docs theme, published to https://ombryt.56k.guru by `pages.yml`.
-- `tests/`: builds of whole sites through the binary.
+- `docs/src/migrate.py`: moves sites from other generators. It is on the documentation site, not in the binary.
+- `tests/`: builds of whole sites through the binary. `tests/migrate/` has small sites for `migrate.py`.
 
 ## Checks
 
@@ -32,7 +35,9 @@ cargo run -- -C docs build --strict
 ## Releases
 
 1. Rename "Unreleased" in `CHANGELOG.md` to `## <version> (<date>)` and set `version` in `Cargo.toml`.
-2. Commit, tag `v<version>` and push the tag.
+2. Commit, tag `v<version>` and push the tag. Or make the release on GitHub, which makes the tag, with an empty text:
+   `https://github.com/Hexagon/ombryt/releases/new?tag=v<version>&target=main&title=v<version>&prerelease=1`. It is a
+   pre-release until the workflow has added the files, and then becomes the latest.
 
 `.github/workflows/release.yml` checks both, builds the archives for Linux, macOS and Windows, signs them
 (Sigstore, keyless) with build provenance, makes the GitHub release with the changelog section, publishes the crate

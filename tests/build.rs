@@ -30,8 +30,15 @@ fn starter_site_builds_cleanly() {
     assert!(post.contains("January 1, 2026"));
     assert!(!post.contains("rel=\"stylesheet\" href=\"/css/style.css\""), "style.css is inlined");
 
+    assert!(post.contains("\"keywords\":\"meta\"") && post.contains("\"publisher\":{"), "{post}");
+    let index = read(dir, "llms.txt");
+    assert!(index.contains("Full text of all pages: https://example.com/llms-full.txt\n"), "{index}");
+    assert!(index.contains("## Optional\n\n- [RSS feed](https://example.com/feed.rss)\n"), "{index}");
+
     let archive = read(dir, "archive/meta/index.html");
     assert!(archive.contains("/posts/hello-world/"));
+    assert!(archive.contains("<title>Posts tagged meta · ") && archive.contains("content=\"All posts tagged meta.\""));
+    assert!(read(dir, "archive/index.html").contains("<title>Archive · "));
     assert!(read(dir, "404.html").contains("Not found"));
     assert!(read(dir, "feed.rss").contains("<guid isPermaLink=\"true\">https://example.com/posts/hello-world/</guid>"));
     assert!(read(dir, "feed.atom").contains("<entry>"));
@@ -148,4 +155,246 @@ fn nav_keeps_children_of_titles_with_apostrophes() {
     std::fs::write(dir.join("src/new-one.md"), "---\ntitle: Release one\nparent: What's new\n---\nOne.\n").unwrap();
     ombryt(dir, &["build", "--strict"]);
     assert!(read(dir, "index.html").contains(">Release one</a>"));
+}
+
+#[test]
+fn relative_links_to_source_files() {
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path();
+    ombryt(dir, &["init", "--theme", "docs"]);
+    let page = "---\ntitle: Links\n---\n\n[usage](usage.md) [home][h] ![pic](pic.png) <img src=\"pic.png\">\n\n\
+                ## A [setup](installation.md) heading\n\n`[x](usage.md)`\n\n[h]: ../index.md\n";
+    std::fs::write(dir.join("src/guide/links.md"), page).unwrap();
+    std::fs::write(dir.join("src/guide/pic.png"), "png").unwrap();
+    ombryt(dir, &["build", "--strict"]);
+    let html = read(dir, "guide/links/index.html");
+    assert!(html.contains("<a href=\"/guide/usage/\">usage</a> <a href=\"/\">home</a>"), "{html}");
+    assert_eq!(html.matches("src=\"/guide/pic.png\"").count(), 2, "{html}");
+    assert!(html.contains("<a href=\"/guide/installation/\">setup</a> heading"), "{html}");
+    assert!(html.contains("<code>[x](usage.md)</code>"), "{html}");
+}
+
+#[test]
+fn a_plain_folder_builds() {
+    let tmp = tempfile::tempdir().unwrap();
+    let docs = tmp.path().join("docs");
+    let write = |path: &str, text: &str| {
+        let path = docs.join(path);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, text).unwrap();
+    };
+    write("README.md", "# My **Tool**\n\n[guide](guide/) [setup](/docs/guide/02-setup.md#on-linux--macos)\n");
+    write("guide/02-setup.md", "# Setup\n\n## On Linux & macOS\n\n![pic](../img/pic.png) [home](../README.md)\n");
+    write("guide/10-use_it.md", "# My Tool\n\n## Using it\n");
+    write("guide/api/deep/README.md", "---\ntitle: Setup\n---\n[up](..)\n");
+    write("img/pic.png", "png");
+    write("node_modules/x/README.md", "# Not mine\n");
+    std::fs::create_dir(tmp.path().join(".git")).unwrap();
+
+    // From the repository's root: a hint, not a site of the whole repository.
+    let out = Command::new(env!("CARGO_BIN_EXE_ombryt")).arg("-C").arg(tmp.path()).args(["build"]).output().unwrap();
+    assert!(!out.status.success() && String::from_utf8_lossy(&out.stderr).contains("ombryt serve docs"));
+
+    let report = ombryt(tmp.path(), &["build", "docs", "--strict"]);
+    // The four files, and index pages for guide/ and guide/api/.
+    assert!(report.contains("built 6 pages and 1 file "), "{report}");
+    let home = read(&docs, "index.html");
+    assert!(home.contains("<title>My Tool</title>"), "{home}");
+    assert_eq!(home.matches("<h1").count(), 1, "{home}");
+    assert!(home.contains("<a href=\"/guide/02-setup/#on-linux--macos\">setup</a>"), "{home}");
+    let nav: Vec<&str> = home[home.find("<aside").unwrap()..home.find("</aside>").unwrap()]
+        .split("<a href=\"")
+        .skip(1)
+        .map(|a| &a[..a.find("</a>").unwrap()])
+        .collect();
+    let expected = [
+        "/\" aria-current=\"page\">My Tool",
+        "/guide/\">Guide",
+        "/guide/02-setup/\">Setup",
+        "/guide/10-use-it/\">Use it",
+        "/guide/api/\">Api",
+        "/guide/api/deep/\">Setup",
+    ];
+    assert_eq!(nav, expected);
+    assert!(read(&docs, "guide/index.html").contains("<li><a href=\"/guide/10-use-it/\">Use it</a></li>"));
+
+    // Settings can be added without spelling out the rest; the config file is not published.
+    write("ombryt.toml", "[site]\ntitle = \"Named\"\n");
+    ombryt(&docs, &["build", "--strict"]);
+    assert!(read(&docs, "guide/02-setup/index.html").contains("<title>Setup · Named</title>"));
+    assert!(!docs.join("_site/ombryt.toml").exists() && !docs.join("_site/_site").exists());
+}
+
+#[test]
+fn a_site_under_a_path() {
+    // Every link of both starters, from the root in themes and templates, has to get the path.
+    for args in [&["init"][..], &["init", "--theme", "docs"]] {
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path();
+        ombryt(dir, args);
+        ombryt(dir, &["build", "--strict", "--url", "https://u.github.io/repo"]);
+        for entry in walkdir::WalkDir::new(dir.join("_site")).into_iter().flatten() {
+            if entry.path().extension().is_none_or(|e| e != "html") {
+                continue;
+            }
+            let html = std::fs::read_to_string(entry.path()).unwrap();
+            for attr in ["href=\"/", "src=\"/"] {
+                for (i, _) in html.match_indices(attr) {
+                    let link = &html[i + attr.len() - 1..];
+                    assert!(link.starts_with("/repo/"), "{}: {}", entry.path().display(), &link[..40]);
+                }
+            }
+            assert!(html.contains("rel=\"canonical\" href=\"https://u.github.io/repo/"), "{html}");
+        }
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn symbolic_links() {
+    let tmp = tempfile::tempdir().unwrap();
+    let docs = tmp.path().join("docs");
+    std::fs::create_dir_all(docs.join("src")).unwrap();
+    std::fs::write(docs.join("src/tool.js"), "").unwrap();
+    std::fs::write(tmp.path().join("README.md"), "# Linked\n").unwrap();
+    std::os::unix::fs::symlink("../README.md", docs.join("index.md")).unwrap();
+    std::os::unix::fs::symlink("../GONE.md", docs.join("gone.md")).unwrap();
+    std::os::unix::fs::symlink("..", docs.join("loop")).unwrap();
+    let report = ombryt(tmp.path(), &["build", "docs"]);
+    assert!(report.contains("gone.md: skipped, a symbolic link to a missing file"), "{report}");
+    assert!(report.contains("loop: skipped, a symbolic link to a directory"), "{report}");
+    assert!(read(&docs, "index.html").contains("<title>Linked</title>"));
+}
+
+#[test]
+fn markdown_and_tags_for_machines() {
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path();
+    ombryt(dir, &["init", "--theme", "docs"]);
+    let write = |path: &str, text: &str| std::fs::write(dir.join(path), text).unwrap();
+    write("src/hidden.md", "---\ntitle: Hidden\nrobots: noindex\n---\nSecret.\n");
+    write(
+        "src/post.md",
+        "---\ntitle: A </script> post\ndate: 2026-01-02\nauthor: Guest\nintro: See [me](x.png).\nmetas:\n  image: /x.png\n---\nText.\n",
+    );
+    write("src/x.png", "");
+    ombryt(dir, &["build", "--strict", "--url", "https://docs.test"]);
+
+    let index = read(dir, "llms.txt");
+    assert!(index.contains("\n## Guide\n") && index.contains("](https://docs.test/guide/installation.md)"), "{index}");
+    assert!(!index.contains("Hidden") && !read(dir, "sitemap.xml").contains("hidden"));
+    assert!(
+        read(dir, "guide/installation.md")
+            .starts_with("URL: https://docs.test/guide/installation/\n\n# Installation\n")
+    );
+    assert_eq!(read(dir, "guide/installation.md"), read(dir, "guide/installation/index.md"));
+    assert!(read(dir, "llms-full.txt").contains("URL: https://docs.test/guide/installation/\n"));
+    assert_eq!(read(dir, "robots.txt"), "User-agent: *\nAllow: /\n\nSitemap: https://docs.test/sitemap.xml\n");
+
+    let ld = |path: &str| -> serde_json::Value {
+        let html = read(dir, path);
+        assert_eq!(html.matches("rel=\"canonical\"").count(), 1);
+        let (_, rest) = html.split_once("<script type=\"application/ld+json\">").unwrap();
+        serde_json::from_str(rest.split_once("</script>").unwrap().0).unwrap()
+    };
+    assert_eq!(ld("index.html")["@graph"][0]["@type"], "WebSite");
+    let post = ld("post/index.html");
+    assert_eq!(post["@graph"][0]["headline"], "A </script> post");
+    assert_eq!(post["@graph"][0]["author"], serde_json::json!({"@type": "Person", "name": "Guest"}));
+    assert_eq!(post["@graph"][0]["dateModified"], "2026-01-02T00:00:00Z");
+    assert!(read(dir, "llms-full.txt").contains("URL: https://docs.test/post/\nDate: 2026-01-02\n\n# A"));
+    assert!(
+        read(dir, "post.md")
+            .starts_with("URL: https://docs.test/post/\nDate: 2026-01-02\n\n# A </script> post\n\nSee [me]")
+    );
+    assert_eq!(post["@graph"][0]["image"], "https://docs.test/x.png");
+    let crumbs = &ld("guide/installation/index.html")["@graph"][0]["itemListElement"];
+    assert_eq!((&crumbs[0]["name"], &crumbs[0]["item"]), (&"Guide".into(), &"https://docs.test/guide/".into()));
+    assert_eq!(crumbs[1]["name"], "Installation");
+    assert!(
+        read(dir, "guide/installation/index.html")
+            .contains("type=\"text/markdown\" href=\"https://docs.test/guide/installation.md\"")
+    );
+    let hidden = read(dir, "hidden/index.html");
+    assert!(hidden.contains("name=\"robots\" content=\"noindex\"") && !hidden.contains("text/markdown"));
+    assert!(!dir.join("_site/humans.txt").exists());
+
+    // The project's own files win; under a path there is no robots.txt, as nobody reads it there.
+    write("src/robots.txt", "mine");
+    write("src/llms.txt", "mine");
+    let toml = std::fs::read_to_string(dir.join("ombryt.toml")).unwrap();
+    write("ombryt.toml", &format!("{toml}\n[metas]\nhumans = true\n"));
+    ombryt(dir, &["build", "--strict", "--url", "https://docs.test"]);
+    assert_eq!((read(dir, "robots.txt"), read(dir, "llms.txt")), ("mine".into(), "mine".into()));
+    assert!(read(dir, "humans.txt").contains("Built with: ombryt"));
+    std::fs::remove_file(dir.join("src/robots.txt")).unwrap();
+    ombryt(dir, &["build", "--strict", "--url", "https://u.github.io/repo"]);
+    assert!(!dir.join("_site/robots.txt").exists());
+}
+
+#[test]
+fn links_out_of_the_source_directory() {
+    let tmp = tempfile::tempdir().unwrap();
+    let repo = tmp.path();
+    for dir in [".git", "docs/guide", "examples", "img"] {
+        std::fs::create_dir_all(repo.join(dir)).unwrap();
+    }
+    let write = |path: &str, text: &str| std::fs::write(repo.join(path), text).unwrap();
+    write("CONTRIBUTING.md", "# Contributing\n");
+    write("img/a b.png", "");
+    write("docs/README.md", "# Home\n");
+    write(
+        "docs/guide/use.md",
+        "# Use\n\n[c](../../CONTRIBUTING.md#tests) [e](../../examples/) ![i](../../img/a%20b.png)\n",
+    );
+    let docs = repo.join("docs");
+    let report = ombryt(&docs, &["build"]);
+    assert!(
+        report.contains("broken link ../../CONTRIBUTING.md#tests") && report.contains("set build.repo_url"),
+        "{report}"
+    );
+
+    let toml = "[site]\nurl = \"https://x.test\"\n[build]\nrepo_url = \"https://github.com/u/r/blob/main/\"\n";
+    write("docs/ombryt.toml", toml);
+    ombryt(&docs, &["build", "--strict"]);
+    for page in ["guide/use/index.html", "guide/use.md"] {
+        let text = read(&docs, page);
+        for url in ["blob/main/CONTRIBUTING.md#tests", "tree/main/examples", "raw/main/img/a%20b.png"] {
+            assert!(text.contains(&format!("https://github.com/u/r/{url}")), "{url}: {text}");
+        }
+    }
+    write("docs/guide/gone.md", "[x](../../GONE.md)\n");
+    let report = ombryt(&docs, &["build"]);
+    assert!(report.contains("broken link ../../GONE.md") && !report.contains("repo_url"), "{report}");
+}
+
+#[test]
+fn include_hidden_files() {
+    let tmp = tempfile::tempdir().unwrap();
+    let docs = tmp.path().join("docs");
+    std::fs::create_dir_all(docs.join(".well-known/_x")).unwrap();
+    let write = |path: &str, text: &str| std::fs::write(docs.join(path), text).unwrap();
+    write("index.md", "# Home\n");
+    write("_redirects", "/a /b\n");
+    write("_other", "");
+    write(".well-known/security.txt", "");
+    write(".well-known/_x/y.txt", "");
+    let report = ombryt(&docs, &["build"]);
+    assert!(report.contains("_redirects: skipped") && report.contains(".well-known: skipped"), "{report}");
+    assert!(!report.contains("_other"), "{report}");
+
+    write(
+        "ombryt.toml",
+        "[build]\ninclude = [\"_redirects\", \"/.well-known/security.txt\", \"_gone\"]\n[search]\nindex = \"\"\n",
+    );
+    let report = ombryt(&docs, &["build"]);
+    assert!(!report.contains("skipped") && report.contains("build.include: _gone does not exist"), "{report}");
+    let site = docs.join("_site");
+    assert!(site.join("_redirects").exists() && site.join(".well-known/security.txt").exists());
+    assert!(!site.join("_other").exists() && !site.join(".well-known/_x").exists());
+    // Without an index there is nothing to search.
+    assert!(!read(&docs, "index.html").contains("id=\"search\""));
+    write("ombryt.toml", "[build]\nignore = [\"_redirects\", \".well-known\"]\n[search]\nindex = \"/s/i.json\"\n");
+    assert!(!ombryt(&docs, &["build"]).contains("skipped"));
+    assert!(read(&docs, "index.html").contains("data-index=\"/s/i.json\""));
 }

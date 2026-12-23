@@ -17,6 +17,7 @@ pub struct Config {
     pub sitemap: Sitemap,
     pub metas: Metas,
     pub search: SearchIndex,
+    pub llms: Llms,
     /// Directory the config was loaded from; paths in the config are relative to it.
     #[serde(skip)]
     pub root: PathBuf,
@@ -58,6 +59,10 @@ pub struct Build {
     pub templates: String,
     /// Glob-free path prefixes (relative to `src`) that are neither pages nor copied.
     pub ignore: Vec<String>,
+    /// Files and directories (relative to `src`) to use although their names start with `.` or `_`.
+    pub include: Vec<String>,
+    /// Where the repository's files can be read (`https://github.com/you/project/blob/main`), for links out of `src`.
+    pub repo_url: String,
     /// Pages with `draft: true` are left out unless this is set (or `--drafts` is given).
     pub drafts: bool,
     /// Fail the build on broken internal links instead of warning.
@@ -66,6 +71,8 @@ pub struct Build {
     pub words_per_minute: usize,
     /// A built-in theme (`docs`) or a theme directory, relative to the project.
     pub theme: Option<String>,
+    /// Work out index pages, titles and the navigation from plain markdown files. See `infer.rs`.
+    pub infer: bool,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -125,6 +132,21 @@ pub struct Metas {
     pub image: Option<String>,
     pub twitter: Option<String>,
     pub generator: bool,
+    /// Describe the pages to search engines as schema.org JSON-LD, unless a page has its own.
+    pub json_ld: bool,
+    /// Write a `/humans.txt` (humanstxt.org) that says who made the site.
+    pub humans: bool,
+}
+
+/// Markdown versions of the pages, `/llms.txt` and `/llms-full.txt`.
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Llms {
+    pub enabled: bool,
+    /// Which pages, as a query. Pages with `llms: false` or `sitemap: false` are always left out.
+    pub query: String,
+    /// What the site is about, for `llms.txt`; the site's description if empty.
+    pub description: String,
 }
 
 /// A JSON index of the pages for client-side search (MiniSearch, Fuse.js, Lunr, FlexSearch, …).
@@ -158,6 +180,7 @@ impl Default for Config {
             sitemap: Sitemap::default(),
             metas: Metas::default(),
             search: SearchIndex::default(),
+            llms: Llms::default(),
             root: PathBuf::from("."),
             theme: None,
         }
@@ -184,10 +207,13 @@ impl Default for Build {
             out: "_site".into(),
             templates: "_includes".into(),
             ignore: Vec::new(),
+            include: Vec::new(),
+            repo_url: String::new(),
             drafts: false,
             strict_links: false,
             words_per_minute: 275,
             theme: None,
+            infer: false,
         }
     }
 }
@@ -235,7 +261,7 @@ impl Default for Sitemap {
 
 impl Default for Metas {
     fn default() -> Self {
-        Metas { enabled: true, image: None, twitter: None, generator: true }
+        Metas { enabled: true, image: None, twitter: None, generator: true, json_ld: false, humans: false }
     }
 }
 
@@ -250,8 +276,35 @@ fn merge_toml(base: &mut toml::Table, over: toml::Table) {
     }
 }
 
+/// Whether `dir` is a folder of markdown to build as it is: no `src/` and none configured, but markdown files, right
+/// in it or (when it is called `docs`) further down. Not the root of a repository that has its docs in `docs/`, where
+/// all of the repository would be published.
+fn plain_folder(dir: &Path, table: &toml::Table) -> bool {
+    if table.get("build").is_some_and(|b| b.get("src").is_some()) {
+        return false;
+    }
+    let name = dir.canonicalize().ok().and_then(|d| d.file_name().map(|n| n.to_string_lossy().to_ascii_lowercase()));
+    let docs = matches!(name.as_deref(), Some("docs" | "doc" | "documentation"));
+    // Some docs folders have a `src/` with other things, such as scripts.
+    let src = dir.join("src");
+    if src.is_dir() && (!docs || has_pages(&src, 8) || src.join("_includes").is_dir()) {
+        return false;
+    }
+    if dir.join(".git").exists() && dir.join("docs").is_dir() {
+        return false;
+    }
+    has_pages(dir, if docs { 8 } else { 1 })
+}
+
+fn has_pages(dir: &Path, depth: usize) -> bool {
+    let hidden = |e: &walkdir::DirEntry| e.depth() > 0 && e.file_name().to_string_lossy().starts_with(['.', '_']);
+    let mut files = walkdir::WalkDir::new(dir).max_depth(depth).into_iter().filter_entry(|e| !hidden(e)).flatten();
+    files.any(|e| e.path().is_file() && e.path().extension().is_some_and(|x| x == "md" || x == "jinja"))
+}
+
 impl Config {
-    /// Loads `ombryt.toml` from `dir`, or the defaults if there is none.
+    /// Loads `ombryt.toml` from `dir`, or the defaults if there is none. For a plain folder of markdown the defaults
+    /// are the folder itself as the source, the docs theme and `infer`.
     pub fn load(dir: &Path) -> Result<Config> {
         let path = dir.join(FILE_NAME);
         let mut table: toml::Table = if path.exists() {
@@ -260,6 +313,11 @@ impl Config {
         } else {
             toml::Table::new()
         };
+        if plain_folder(dir, &table) {
+            let mut base: toml::Table = toml::from_str("[build]\nsrc = \".\"\ntheme = \"docs\"\ninfer = true")?;
+            merge_toml(&mut base, table);
+            table = base;
+        }
         // A theme's settings go under the project's.
         let theme_name = table.get("build").and_then(|b| b.get("theme")).and_then(|t| t.as_str()).map(str::to_string);
         let theme = match theme_name {
@@ -289,6 +347,26 @@ impl Config {
 
     pub fn templates_dir(&self) -> PathBuf {
         self.src_dir().join(&self.build.templates)
+    }
+
+    /// The path of `site.url`: `/repo` for `https://user.github.io/repo`, empty for a site at the root of a domain.
+    pub fn base(&self) -> &str {
+        let rest = self.site.url.split_once("://").map(|(_, rest)| rest).unwrap_or("");
+        rest.find('/').map(|i| rest[i..].trim_end_matches('/')).unwrap_or("")
+    }
+
+    /// Takes the path of `site.url` off a link that has it.
+    pub fn without_base<'a>(&self, link: &'a str) -> Option<&'a str> {
+        let base = self.base();
+        let rest = link.strip_prefix(base).filter(|_| !base.is_empty())?;
+        if rest.is_empty() { Some("/") } else { Some(rest).filter(|r| r.starts_with(['/', '?', '#'])) }
+    }
+
+    /// Whether `site.url` is this computer: not set, or `ombryt serve`.
+    pub fn is_local(&self) -> bool {
+        let host = self.site.url.split_once("://").map(|(_, rest)| rest).unwrap_or("");
+        let host = host.split(['/', ':']).next().unwrap_or("");
+        host.is_empty() || matches!(host, "localhost" | "127.0.0.1" | "0.0.0.0")
     }
 
     /// `/path` → `https://site/path`. Leaves absolute URLs alone.

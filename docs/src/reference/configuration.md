@@ -7,6 +7,9 @@ nav_order: 2
 `ombryt.toml` is in the project's root. Every setting has a default, so the file can be empty or missing. Unknown
 settings are an error, so that typos do not pass unnoticed.
 
+In [a plain folder of markdown](/guide/docs-sites/#a-folder-you-already-have), one without `src/`, three defaults are
+others: `src = "."`, `theme = "docs"` and `infer = true`.
+
 ## [site]
 
 | Setting | Default | |
@@ -18,7 +21,8 @@ settings are an error, so that typos do not pass unnoticed.
 | `author` | none | `{ name, url, email }` |
 | `extra` | `{}` | anything else, for templates as `site.extra` |
 
-If `url` has a path (`https://example.com/blog`), the `url` filter puts it in front of site paths.
+If `url` has a path (`https://example.com/blog`), links from the root get it in the built pages; see
+[A site under a path](/guide/deploying/#a-site-under-a-path).
 
 ## [build]
 
@@ -27,8 +31,11 @@ If `url` has a path (`https://example.com/blog`), the `url` filter puts it in fr
 | `src` | `"src"` | source directory |
 | `out` | `"_site"` | output directory; emptied before each build, and must be inside the project |
 | `theme` | none | a built-in theme (`"docs"`, see `ombryt themes`) or a theme directory, relative to the project |
+| `infer` | `false` | for plain markdown: README files as index pages, titles from headings, GitHub's heading ids, and a navigation (in the docs theme) from the directories |
 | `templates` | `"_includes"` | template directory, relative to `src` |
 | `ignore` | `[]` | paths relative to `src` that are neither pages nor copied |
+| `include` | `[]` | paths relative to `src` that are used although their names start with `.` or `_`, such as `.well-known` |
+| `repo_url` | `""` | where the repository's files can be read, such as `https://github.com/you/project/blob/main`, for [links out of `src`](/guide/content/#links-between-files) |
 | `drafts` | `false` | include `draft: true` pages |
 | `strict_links` | `false` | fail on broken internal links and on taxonomy terms whose pages clash |
 | `words_per_minute` | `275` | for `reading.minutes` |
@@ -81,6 +88,16 @@ One entry per set of feeds; none by default.
 | `image` | none | default share image |
 | `twitter` | none | the site's handle, for `twitter:site` |
 | `generator` | `true` | add `<meta name="generator">` |
+| `json_ld` | `false` | add [JSON-LD](/guide/seo-and-ai/#json-ld); `true` in the docs theme |
+| `humans` | `false` | write [`/humans.txt`](/guide/seo-and-ai/#humans-txt) |
+
+## [llms]
+
+| Setting | Default | |
+| ------- | ------- | - |
+| `enabled` | `false` | write [a markdown version of each page, `/llms.txt` and `/llms-full.txt`](/guide/seo-and-ai/#markdown-for-ai-agents); `true` in the docs theme |
+| `query` | `""` | which pages |
+| `description` | the site's | what the site is about, at the top of `llms.txt` |
 
 ## [search]
 

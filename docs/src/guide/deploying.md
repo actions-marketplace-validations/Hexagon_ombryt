@@ -1,7 +1,7 @@
 ---
 title: Deploying
 description: Publish the output directory to GitHub Pages, any static host, or a server of your own.
-nav_order: 6
+nav_order: 7
 ---
 
 `ombryt build` writes a complete site to `_site/`. There is nothing to run on the server.
@@ -38,6 +38,20 @@ jobs:
 `Hexagon/ombryt@v0` installs the latest release and checks it against its checksums and build provenance; see
 [its inputs](/guide/docs-sites/#only-installing-ombryt). Pick "GitHub Actions" as the source under Settings → Pages. For a custom domain, enter it there too, and point a
 `CNAME` DNS record for it at `<user>.github.io`. (A `CNAME` file in the site is only read by branch-based Pages.)
+
+## A site under a path
+
+A project site on GitHub Pages is at `https://<user>.github.io/<repo>/`. Set that as the site's URL:
+
+```toml
+[site]
+url = "https://you.github.io/project"
+```
+
+Links stay as they are: `/guide/` in markdown, templates and the docs theme becomes `/project/guide/` in the built
+pages, in `href`, `src`, `srcset` and `poster`. That goes for links that lead to a page or file of the site; others
+are left alone. Two places are not covered: `url(/…)` in CSS, where a relative path works, and paths in your own
+JavaScript. `ombryt serve` shows the site without the path.
 
 ## Netlify, Cloudflare Pages and others
 

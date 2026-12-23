@@ -8,6 +8,66 @@ its section, and puts the section in the release notes.
 
 ## Unreleased
 
+## 0.2.1 (2026-12-23)
+
+- Docs theme: on narrow screens the header is the title and the search on one row, and `top_links` are in the menu
+  (those that are not already in the navigation). Pages without the menu keep them in the header. So does a project
+  with its own `page.html`, until it has the theme's `top-links` list.
+- Docs theme: no "(press /)" in the search box on touch screens.
+
+## 0.2.0 (2026-12-23)
+
+- `build.repo_url` (`https://github.com/you/project/blob/main`) makes links out of the source directory, such as
+  `../CONTRIBUTING.md`, lead to the file in the repository. Without it they are broken links, as before.
+- `build.include` copies files whose names start with `.` or `_`, such as `.well-known` and `_redirects`. A build that
+  skips `.well-known`, `_redirects`, `_headers` or `.nojekyll` says so; list them there or in `build.ignore`.
+- Docs theme: the search reads the index that `[search] index` names, and there is no search box without one.
+  Templates have it as `site.search_index`.
+
+## 0.1.5 (2026-12-23)
+
+- With `[llms]`, a page's markdown is also at the address the [llms.txt](https://llmstxt.org) format gives:
+  `/guide/setup/index.md`, next to `/guide/setup.md`.
+- Markdown pages start with the address of the page they are made from, and its dates.
+- JSON-LD for pages with a date also has `publisher` (`site.author`) and `keywords` (the tags, except a feed's
+  `exclude_tags`).
+- `llms.txt` links to `llms-full.txt` and to the site's feeds.
+- Links in HTML inside markdown get absolute addresses in the markdown pages, as links in markdown do.
+
+## 0.1.4 (2026-12-23)
+
+- For AI agents, `[llms] enabled = true` writes a markdown version of every markdown page (`/guide/setup.md` for
+  `/guide/setup/`), `/llms.txt` and `/llms-full.txt`. On in the docs theme and in new sites. Files of your own at the
+  same paths win. See [Search engines and AI](https://ombryt.56k.guru/guide/seo-and-ai/).
+- `[metas] json_ld = true` adds JSON-LD (`WebSite`, `BlogPosting`, `BreadcrumbList`) to pages that have none. On in the
+  docs theme and in new sites.
+- Pages without a canonical link get one, and a site at the root of a domain without a `robots.txt` gets one that allows
+  everything and names the sitemap. Neither is made when `site.url` is not set.
+- `robots: noindex` in front matter makes the meta tag, and leaves the page out of the sitemap. `/404.html` has it.
+- `og:locale` is written as Open Graph has it: `en_US` for `en` and `en-US`.
+- `title` and `description` under `taxonomy:` give each term's page its own, such as `title: "Posts about {term}"`.
+- `[metas] humans = true` writes a small `/humans.txt`.
+
+## 0.1.3 (2026-12-23)
+
+- `ombryt serve docs` works on a plain folder of markdown, without `ombryt.toml`, `src/` or front matter: README files
+  are index pages, titles come from headings, the navigation follows the directories, and headings have GitHub's ids.
+  `build.infer = true` does the same in other projects. `build` and `serve` take the directory as an argument.
+- Sites under a path (`https://user.github.io/repo`) work: links from the root that lead to a page or file of the site
+  get the path, in the docs theme, starters, templates and markdown alike. The link check accepts links with the path.
+  The reusable docs workflow uses the address GitHub Pages has when neither `ombryt.toml` nor its `url` input sets one.
+- Symbolic links to missing files or to directories are skipped with a warning. Before, they stopped the build.
+- Docs theme: long words and inline code wrap, so pages do not get wider than a phone.
+- Fixed: some JavaScript code blocks (an indented comment of several lines after `return x`) made the build hang.
+- Relative links to source files work: `[x](guide/usage.md#intro)` and `![](pic.png)` in markdown, and `href`, `src`
+  and `srcset` in HTML inside it, become the URL the file gets on the site. The same markdown then works on GitHub.
+  Before, links to `.md` files were always broken, and links to files worked only from index pages. If a relative
+  link fits both a file next to the source and one next to the page's URL, it now means the first.
+- Docs: [migration guides](https://ombryt.56k.guru/guide/migrating/) for MkDocs, Docusaurus, VitePress, Jekyll and
+  Hugo, with a script that moves a site, and a [comparison](https://ombryt.56k.guru/guide/alternatives/) with other
+  generators.
+- The GitHub Action works on Windows runners without `unzip`, which GitHub's `windows-latest` no longer has.
+
 ## 0.1.2 (2026-11-28)
 
 Fixes; working sites build the same, except where noted.

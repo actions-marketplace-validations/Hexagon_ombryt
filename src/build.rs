@@ -2,8 +2,9 @@
 
 use crate::config::Config;
 use crate::content::{self, Kind, Page};
+use crate::links::{self, Targets};
 use crate::markdown::Renderer;
-use crate::output::{self, Processed};
+use crate::output::{self, Extra, Processed};
 use crate::query::quote;
 use crate::render::{Ctx, Entry, Search, Templates, describe};
 use crate::util::{json_str, slugify};
@@ -91,6 +92,11 @@ fn expand_taxonomies(pages: Vec<Page>, config: &Config, warnings: &mut Vec<Strin
             p.data.insert("query".into(), Json::String(q));
             p.data.insert("terms".into(), Json::Array(terms_json.clone()));
             p.data.insert("url".into(), Json::String(url.clone()));
+            for field in ["title", "description"] {
+                if let Some(text) = tax.get(field).and_then(Json::as_str) {
+                    p.data.insert(field.into(), Json::String(text.replace("{term}", name)));
+                }
+            }
             p.out = out_path(url);
             out.push(p);
         }
@@ -116,6 +122,40 @@ fn out_path(url: &str) -> PathBuf {
     } else {
         PathBuf::from(url.trim_start_matches('/'))
     }
+}
+
+/// For JSON-LD and `llms.txt`, the pages above each page (title and URL, from the top), by its `parent_url` or
+/// `parent` title.
+fn trails(config: &Config, pages: &[Page]) -> HashMap<String, Vec<(String, String)>> {
+    if !config.metas.json_ld && !config.llms.enabled {
+        return HashMap::new();
+    }
+    let field = |p: &Page, key: &str| p.data.get(key).map(json_str).filter(|s| !s.is_empty());
+    let mut by_url: HashMap<&str, &Page> = HashMap::new();
+    let mut by_title: HashMap<String, &Page> = HashMap::new();
+    for p in pages.iter().filter(|p| p.html) {
+        by_url.entry(p.url()).or_insert(p);
+        if let Some(title) = field(p, "title") {
+            by_title.entry(title).or_insert(p);
+        }
+    }
+    let up = |p: &Page| match field(p, "parent_url") {
+        Some(url) => by_url.get(url.as_str()).copied(),
+        None => field(p, "parent").and_then(|title| by_title.get(&title).copied()),
+    };
+    let mut out = HashMap::new();
+    for p in pages.iter().filter(|p| p.html) {
+        let mut trail = Vec::new();
+        let mut at = up(p);
+        // Parents in a circle are a mistake in the front matter; stop somewhere.
+        while let Some(q) = at.filter(|q| trail.len() < 10 && q.url() != p.url()) {
+            trail.push((field(q, "title").unwrap_or_default(), q.url().to_string()));
+            at = up(q);
+        }
+        trail.reverse();
+        out.insert(p.url().to_string(), trail);
+    }
+    out
 }
 
 /// Empties the output directory, refusing anything that looks like it is not one.
@@ -163,20 +203,42 @@ pub fn build(config: &Config, opts: &Options) -> Result<Report> {
     if let Some(url) = &opts.site_url {
         config.site.url = url.trim_end_matches('/').to_string();
     }
-    let config = &config;
-    let source = content::load(config, opts.drafts || config.build.drafts)?;
-    let md = Renderer::new(config);
+    let mut source = content::load(&config, opts.drafts || config.build.drafts)?;
+    let md = Renderer::new(&config);
 
     // 1. Markdown bodies, in parallel. Their HTML and toc become page data, so listings and feeds can use them.
-    let mut pages = source.pages;
-    pages.par_iter_mut().filter(|p| p.kind == Kind::Markdown).for_each(|p| {
+    let mut targets: Targets = source.pages.iter().map(|p| (p.src.clone(), p.url().to_string())).collect();
+    targets.extend(source.assets.iter().map(|(_, to)| {
+        let path = to.to_string_lossy().replace('\\', "/");
+        let url = links::asset_url(&path);
+        (path, url)
+    }));
+    targets.extend(source.dirs.iter().cloned());
+    if config.build.infer
+        && let Some(name) = config.src_dir().canonicalize()?.file_name()
+    {
+        // GitHub reads `/docs/usage.md` from the root of the repository.
+        let name = name.to_string_lossy().into_owned();
+        let rooted: Vec<_> = targets.iter().map(|(path, url)| (format!("/{name}/{path}"), url.clone())).collect();
+        targets.extend(rooted);
+    }
+    source.pages.par_iter_mut().filter(|p| p.kind == Kind::Markdown).try_for_each(|p| -> Result<()> {
         let r = md.render(&p.body);
-        p.data.insert("content".into(), Json::String(r.html));
+        let html = links::rewrite(&config, &targets, &p.src, p.url(), &r.html)
+            .with_context(|| format!("rewriting links in {}", p.src))?;
+        p.data.insert("content".into(), Json::String(html));
         p.data.insert("toc".into(), serde_json::to_value(&r.toc).unwrap_or(Json::Null));
-    });
+        Ok(())
+    })?;
+
+    if config.build.infer {
+        crate::infer::apply(&mut config, &mut source);
+    }
+    let config = &config;
+    let pages = source.pages;
 
     // 2. Taxonomy pages.
-    let mut warnings = Vec::new();
+    let mut warnings = std::mem::take(&mut source.warnings);
     let pages = expand_taxonomies(pages, config, &mut warnings)?;
 
     // 3. Templates, in parallel; every page sees every other through `search`.
@@ -229,6 +291,34 @@ pub fn build(config: &Config, opts: &Options) -> Result<Report> {
         files.insert(rel);
     }
 
+    // Every file the site will have, known before any page is processed: links are resolved against them.
+    files.extend(pages.iter().map(|p| p.out.to_string_lossy().replace('\\', "/")));
+    let made = config.feeds.iter().flat_map(|f| [&f.rss, &f.atom, &f.json]).flatten().chain([&config.search.index]);
+    let made: Vec<String> = made.map(|p| p.trim_start_matches('/').to_string()).filter(|p| !p.is_empty()).collect();
+    let own_sitemap = files.contains("sitemap.xml");
+    files.extend(made);
+    if config.sitemap.enabled {
+        files.insert("sitemap.xml".into());
+    }
+
+    let trails = trails(config, &pages);
+    let with_md = crate::llms::pages(config, &search, &pages, &files);
+    let mut texts =
+        if with_md.is_empty() { Vec::new() } else { crate::llms::files(config, &targets, &with_md, &pages, &trails) };
+    // Crawlers read robots.txt at the root of a domain only.
+    if config.base().is_empty() && !config.is_local() {
+        let sitemap =
+            if config.sitemap.enabled || own_sitemap { config.absolute("/sitemap.xml") } else { String::new() };
+        let sitemap = if sitemap.is_empty() { sitemap } else { format!("\nSitemap: {sitemap}\n") };
+        texts.push(("robots.txt".into(), format!("User-agent: *\nAllow: /\n{sitemap}")));
+    }
+    if config.metas.humans {
+        texts.push(("humans.txt".into(), output::humans(config)));
+    }
+    texts.retain(|(path, _)| !files.contains(path));
+    files.extend(texts.iter().map(|(path, _)| path.clone()));
+    let with_md: HashSet<&str> = with_md.iter().map(|p| p.url()).collect();
+
     let processed: Vec<Option<Processed>> = pages
         .par_iter()
         .zip(rendered.par_iter())
@@ -236,7 +326,11 @@ pub fn build(config: &Config, opts: &Options) -> Result<Report> {
             if !p.html {
                 return Ok(None);
             }
-            output::process_html(config, &p.data, html, opts.live_reload)
+            let extra = Extra {
+                head: if with_md.contains(p.url()) { crate::llms::alternate(config, p) } else { String::new() },
+                trail: trails.get(p.url()).cloned().unwrap_or_default(),
+            };
+            output::process_html(config, &p.data, &files, &extra, html, opts.live_reload)
                 .map(Some)
                 .with_context(|| format!("post-processing {}", p.src))
         })
@@ -245,15 +339,14 @@ pub fn build(config: &Config, opts: &Options) -> Result<Report> {
         let body = proc.as_ref().map(|x| x.html.as_str()).unwrap_or(html);
         output::write(&out, &p.out.to_string_lossy(), body.as_bytes())
     })?;
-    for p in &pages {
-        files.insert(p.out.to_string_lossy().replace('\\', "/"));
-    }
 
     // 5. Site-wide files.
+    for (path, text) in &texts {
+        output::write(&out, path, text.as_bytes())?;
+    }
     for feed in &config.feeds {
         for (path, text) in output::feeds(config, feed, &search) {
             output::write(&out, &path, text.as_bytes())?;
-            files.insert(path.trim_start_matches('/').to_string());
         }
     }
     if !config.search.index.is_empty() {
@@ -265,27 +358,35 @@ pub fn build(config: &Config, opts: &Options) -> Result<Report> {
             .collect();
         let path = config.search.index.trim_start_matches('/').to_string();
         output::write(&out, &path, output::search_index(config, &search, &urls).as_bytes())?;
-        files.insert(path);
     }
-    if config.sitemap.enabled && !files.contains("sitemap.xml") {
+    if config.sitemap.enabled && !own_sitemap {
         let html: Vec<&Map<String, Json>> = pages.iter().filter(|p| p.html).map(|p| &p.data).collect();
         output::write(&out, "sitemap.xml", output::sitemap(config, &html).as_bytes())?;
-        files.insert("sitemap.xml".into());
     }
 
     // 6. Links.
     let mut ids: HashMap<String, HashSet<String>> = HashMap::new();
-    let mut links: Vec<(String, Vec<String>)> = Vec::new();
+    let mut page_links: Vec<(String, Vec<String>)> = Vec::new();
     for (p, proc) in pages.iter().zip(processed) {
         if let Some(proc) = proc {
-            let url = p.data.get("url").and_then(Json::as_str).unwrap_or("/").to_string();
+            let url = p.url().to_string();
             ids.insert(p.out.to_string_lossy().replace('\\', "/"), proc.ids);
-            links.push((url, proc.links));
+            page_links.push((url, proc.links));
         }
     }
-    let broken = output::check_links(config, &links, &files, &ids);
+    let mut broken = output::check_links(config, &page_links, &files, &ids);
+    let count = broken.len();
+    if !broken.is_empty() && config.build.repo_url.is_empty() {
+        let src: HashMap<&str, &str> = pages.iter().map(|p| (p.url(), p.src.as_str())).collect();
+        let leaves = |url: &str, link: &String| {
+            link.starts_with("..") && links::outside(config, src.get(url).unwrap_or(&""), link).is_some()
+        };
+        if page_links.iter().any(|(url, links)| links.iter().any(|l| leaves(url, l))) {
+            broken.push("some of these links lead to other files in the repository; set build.repo_url".into());
+        }
+    }
     if config.build.strict_links && !broken.is_empty() {
-        bail!("{} broken links:\n  {}", broken.len(), broken.join("\n  "));
+        bail!("{} broken links:\n  {}", count, broken.join("\n  "));
     }
     warnings.extend(broken);
 
