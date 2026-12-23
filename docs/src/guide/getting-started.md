@@ -6,7 +6,16 @@ nav_order: 1
 
 ## Install
 
-Download the archive for your system from the
+With [Homebrew](https://brew.sh), on macOS and Linux:
+
+```sh
+brew tap hexagon/ombryt https://github.com/Hexagon/ombryt
+brew install hexagon/ombryt/ombryt
+```
+
+`brew upgrade ombryt` gets later versions.
+
+Or download the archive for your system from the
 [latest release](https://github.com/Hexagon/ombryt/releases/latest), unpack it and put `ombryt` somewhere on your
 `PATH`. There are builds for Linux (x86_64 and aarch64, static), macOS (Apple silicon and Intel) and Windows
 (x86_64). [Releases](/reference/releases/) explains how to check that a download is genuine.
@@ -46,6 +55,8 @@ my-site/
         ├── _data.yaml       layout and tag for everything in posts/
         └── 2026-01-01_hello-world.md
 ```
+
+To write the templates yourself, without the starter, see [From scratch](/guide/from-scratch/).
 
 ## Write a post
 

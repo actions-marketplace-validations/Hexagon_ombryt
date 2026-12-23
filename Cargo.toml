@@ -1,6 +1,6 @@
 [package]
 name = "ombryt"
-version = "0.2.1"
+version = "0.3.1"
 edition = "2024"
 rust-version = "1.91"
 description = "A fast, single-binary static site generator for blogs and documentation"
@@ -9,7 +9,7 @@ repository = "https://github.com/Hexagon/ombryt"
 readme = "README.md"
 keywords = ["static-site", "ssg", "blog", "markdown", "jinja"]
 categories = ["command-line-utilities", "web-programming"]
-exclude = ["/.github", "/dist", "/docs", "/scripts", "/action.yml", "/AGENTS.md", "/CLAUDE.md", "/ROADMAP.md"]
+exclude = ["/.github", "/dist", "/docs", "/Formula", "/scripts", "/action.yml", "/AGENTS.md", "/CLAUDE.md", "/ROADMAP.md"]
 
 [dependencies]
 anyhow = "1"

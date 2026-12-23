@@ -8,6 +8,35 @@ its section, and puts the section in the release notes.
 
 ## Unreleased
 
+## 0.3.1 (2026-12-23)
+
+- With `[llms]`, pages point to `/llms.txt` with `<link rel="describedby">`, and its section with the feeds is called
+  "Feeds" and no longer "Optional", as in version 2.1 of the [llms.txt](https://llmstxt.org/changes.html) format.
+- `seo_title` is also the title in link previews (`og:title`, `twitter:title`), unless `metas` has another. In 0.3.0 it
+  is only `<title>`, and link previews need `metas: { title: =seo_title }`, which still works.
+- Homebrew: `brew tap hexagon/ombryt https://github.com/Hexagon/ombryt`, then `brew install hexagon/ombryt/ombryt`.
+- The Windows binary no longer needs the Visual C++ redistributable.
+
+## 0.3.0 (2026-12-23)
+
+- A site can change a part of its theme and keep the rest: a `base.html` or `page.html` of its own that starts with
+  `{% extends "theme/base.html" %}` replaces [blocks](https://ombryt.56k.guru/guide/docs-sites/#blocks). A block that
+  the theme does not have is a warning, and an error with `--strict`. Whole copies of templates work as before.
+- Themes from git repositories: `theme = "github:you/theme@v1.0.0"`, at a tag or a full commit. They are fetched once,
+  with `git`, into `.ombryt/`. See [Themes](https://ombryt.56k.guru/guide/themes/).
+- A theme in a directory or a repository can build on a built-in one with `extends = "docs"` in its `theme.toml`, which
+  can also have a `description`.
+- Docs theme: `> [!NOTE]` and GitHub's other alerts have colours and labels. This shows on sites that have such alerts
+  and no style of their own for them; a site's own style still wins.
+- Docs theme: `src/theme/custom.css` is loaded after the theme's stylesheets, and there are CSS variables for fonts,
+  widths and corners. `seo_title` in a page's front matter is its whole `<title>`.
+- An inlined stylesheet that is empty leaves no `<style>` behind. Templates are only read from the project's and the
+  theme's directories, and nothing is written outside of the output directory.
+
+## 0.2.2 (2026-12-23)
+
+- Docs theme: the breadcrumb links to the pages above, and has all of them.
+
 ## 0.2.1 (2026-12-23)
 
 - Docs theme: on narrow screens the header is the title and the search on one row, and `top_links` are in the menu

@@ -1,7 +1,7 @@
 ---
 title: Search engines and AI
 description: What ombryt writes for search engines, link previews and AI agents, from canonical links and JSON-LD to llms.txt and markdown pages.
-nav_order: 5
+nav_order: 6
 ---
 
 Search engines, chat apps and AI agents read a site differently from people. ombryt writes what they look for, from
@@ -33,7 +33,8 @@ Agents get further with markdown than with HTML. This writes three things:
   `intro`, and links and images get absolute addresses. Each page points to its markdown with
   `<link rel="alternate" type="text/markdown">`.
 - **`/llms.txt`**: an index of those pages in the [llms.txt](https://llmstxt.org) format, with their descriptions, in
-  the order of the navigation, and links to `llms-full.txt` and the feeds.
+  the order of the navigation, and links to `llms-full.txt` and the feeds. Each page in it points to it with
+  `<link rel="describedby">`.
 - **`/llms-full.txt`**: all the pages in one file.
 
 `llms: false` or `sitemap: false` leaves a page out, and `query` in `[llms]` chooses pages, such as `query = "post"`.

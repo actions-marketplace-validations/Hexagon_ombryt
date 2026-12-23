@@ -1,7 +1,7 @@
 ---
 title: Templates and layouts
 description: MiniJinja templates, layouts that wrap layouts, and finding other pages with search.
-nav_order: 3
+nav_order: 4
 ---
 
 Templates use [MiniJinja](https://github.com/mitsuhiko/minijinja), a Rust implementation of Jinja2. If you know
@@ -39,7 +39,8 @@ layout: base.html
 ```
 
 `{% extends %}` and blocks work as well, as do `{% include %}`, `{% import %}` and macros. Template names are
-paths relative to `_includes/`.
+paths relative to `_includes/`. In a site with a [theme](/guide/themes/#replace-a-block), `theme/base.html` is the
+theme's `base.html`, also when the site has its own.
 
 ## What a template can use
 

@@ -8,26 +8,17 @@ The aim: the simplest way to publish the `docs/` folder a repository already has
 on the site and for AI agents, from one small binary and without rewriting files. It stays small and simple, with few
 dependencies; every item is weighed against that.
 
-## 0.3.0: the docs site
+## Next
 
-- [ ] A share image, a 404 page, breadcrumbs as links.
-
-## After that
-
-- [ ] Packages for Homebrew and winget.
+- [ ] winget: the first submission (see "Releases" in `CONTRIBUTING.md`), then `winget install Hexagon.Ombryt` in the
+  README and "Getting started".
+- [ ] Homebrew: move the formula to homebrew-core, for `brew install ombryt`, when the project has 225 stars (what they
+  ask of a project that its owner submits).
 
 ## Not planned
 
 To stay small: a plugin system, image conversion, multilingual sites, and `ombryt deploy` (the "Deploying" guide can
 show a short script that swaps the site atomically and can roll back).
-
-## Documentation, alongside
-
-- [ ] A "Themes" guide: a theme directory's layout; what wins (project over theme, for templates, data and
-  assets); how `theme.toml` merges (tables merge, lists such as `[[feeds]]` are replaced); theme data is
-  `_data.yaml` only; the variables a theme can rely on; sharing a theme (submodule, copy); `ombryt themes` lists
-  only built-in ones.
-- [ ] A "From scratch" guide: a site without starter or theme, from an empty `ombryt.toml` and one `base.html`.
 
 ## Theme design, smaller
 

@@ -29,16 +29,27 @@ The name is Swedish: *ombrytning* is the step in printing where text is laid out
 - **A dev server** that rebuilds and reloads the browser in milliseconds.
 - **A docs theme**: `ombryt serve docs` makes a site of the markdown a repository already has, without configuration,
   and a reusable GitHub workflow publishes it.
+- **[Themes](https://ombryt.56k.guru/guide/themes/)** that are built in, in the site's repository or on GitHub. A site can
+  change one block and keep the rest.
 
 A 150-page blog builds in about 0.6 seconds.
 
 ## Install
 
-Download an archive from the [releases](https://github.com/Hexagon/ombryt/releases) (Linux, macOS, Windows), or:
+With Homebrew, on macOS and Linux:
+
+```sh
+brew tap hexagon/ombryt https://github.com/Hexagon/ombryt
+brew install hexagon/ombryt/ombryt
+```
+
+With a Rust toolchain:
 
 ```sh
 cargo install ombryt --locked
 ```
+
+Or download an archive from the [releases](https://github.com/Hexagon/ombryt/releases) (Linux, macOS, Windows).
 
 Release archives are signed with Sigstore and have build provenance attestations;
 [Releases](https://ombryt.56k.guru/reference/releases/) explains how to check them.
@@ -65,7 +76,7 @@ checks its build provenance with `gh attestation verify`.
 
 | Input | Default | What it does |
 | ----- | ------- | ------------ |
-| `version` | `latest` | the version to install, such as `0.2.1` |
+| `version` | `latest` | the version to install, such as `0.3.1` |
 | `verify-attestation` | `true` | check the build provenance; needs `gh` on the runner |
 | `token` | `github.token` | the token `gh` uses for the provenance check |
 
@@ -78,7 +89,7 @@ needs; a self-hosted runner needs `bash`, `curl`, `tar`, `sha256sum` or `shasum`
 unless `verify-attestation` is `false`.
 
 `@v0` follows the newest 0.x release. Before 1.0, a minor release can change behaviour; pin a version
-(`version: 0.2.1`) for builds that must not change.
+(`version: 0.3.1`) for builds that must not change.
 
 For documentation sites there is also a reusable workflow that builds and publishes to GitHub Pages; see
 [Docs sites](https://ombryt.56k.guru/guide/docs-sites/).
