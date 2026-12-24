@@ -14,7 +14,8 @@
 - `starter/`: what `ombryt init` writes without a theme, also embedded.
 - `docs/`: the documentation, on the docs theme, published to https://ombryt.56k.guru by `pages.yml`.
 - `docs/src/migrate.py`: moves sites from other generators. It is on the documentation site, not in the binary.
-- `tests/`: builds of whole sites through the binary. `tests/migrate/` has small sites for `migrate.py`.
+- `tests/`: builds of whole sites through the binary. `tests/migrate/` has small sites for `migrate.py`, and
+  `tests/corpus/` a list of other projects' documentation to build as it is.
 
 ## Checks
 
@@ -26,6 +27,10 @@ cargo clippy --all-targets -- -D warnings
 cargo test
 cargo run -- -C docs build --strict
 ```
+
+CI also moves the sites in `tests/migrate/` (`tests/migrate/run.sh`), and builds the documentation folders of seven
+other projects without configuration (`tests/corpus/run.sh`, which fetches them). A change that is meant to move the
+pages or warnings of one of them updates the numbers in `tests/corpus/projects`.
 
 ## Rules
 
@@ -55,7 +60,9 @@ them:
 - winget: a pull request in [microsoft/winget-pkgs](https://github.com/microsoft/winget-pkgs), if the repository has a
   `WINGET_TOKEN` secret: a classic token with the `public_repo` scope (winget's tool takes no other kind). The owner of
   the token signs Microsoft's contributor agreement on the first one. 0.3.0 and earlier need the Visual C++
-  redistributable, so begin with a later version.
+  redistributable, so begin with a later version. While an earlier pull request is open there, a release does not
+  open another: when it is merged, run the
+  [packages workflow](https://github.com/Hexagon/ombryt/actions/workflows/packages.yml) to submit the latest version.
 
 The first crates.io publish needs a `CARGO_REGISTRY_TOKEN` secret (in the `crates-io` environment). After it, set
 up trusted publishing for this repository and `release.yml` on crates.io, and delete the secret.
