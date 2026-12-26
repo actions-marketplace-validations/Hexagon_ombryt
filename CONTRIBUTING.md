@@ -9,12 +9,13 @@
   the dev server.
 - `themes/`: built-in themes. Each directory is one, and is embedded in the binary by `build.rs`; there is no list to
   add it to. It has the files that [any theme](docs/src/guide/themes.md) has, and may also have `starter/`, which
-  `ombryt init --theme <name>` copies, and `workflow.yml`, which it prints. `theme.rs` reads themes and `fetch.rs` gets
+  `ombryt init --theme <name>` copies (over that of the theme it extends), and `workflow.yml`, which it prints. `theme.rs` reads themes and `fetch.rs` gets
   those in git repositories.
 - `starter/`: what `ombryt init` writes without a theme, also embedded.
 - `docs/`: the documentation, on the docs theme, published to https://ombryt.56k.guru by `pages.yml`. Its theme menu
   is this site's own, not a feature of ombryt: `docs/themes.sh` makes its stylesheets, and a new built-in theme goes in
-  the lists in `docs/src/_includes/base.html` and `docs/src/themes/index.jinja`.
+  the lists in `docs/src/_includes/base.html` and `docs/src/themes/index.jinja`. `product` is only in the second, as it is
+  more than another look.
   `docs/examples/projects` lists the projects whose documentation is built for
   [the examples](https://ombryt.56k.guru/examples/), by `scripts/examples.sh`. For a newer version of one, change its
   line there and its row in `docs/src/examples.md`; the script fails when they differ. Links to the built examples
@@ -38,8 +39,8 @@ CI also moves the sites in `tests/migrate/` (`tests/migrate/run.sh`), and builds
 other projects without configuration (`tests/corpus/run.sh`, which fetches them). A change that is meant to move the
 pages or warnings of one of them updates the numbers in `tests/corpus/projects`.
 
-After a change to the docs theme, and before a release, run `tests/axe/run.sh`. It checks every page of the
-documentation with [axe](https://github.com/dequelabs/axe-core), light and dark, wide and narrow, and needs Node.js and
+After a change to the docs or product theme, and before a release, run `tests/axe/run.sh`. It checks every page of the
+documentation, and the product theme's starter, with [axe](https://github.com/dequelabs/axe-core), light and dark, wide and narrow, and needs Node.js and
 Playwright. CI does not run it.
 
 ## Rules
@@ -54,8 +55,13 @@ Playwright. CI does not run it.
 
 ## Releases
 
-1. Run `tests/axe/run.sh`. Rename "Unreleased" in `CHANGELOG.md` to `## <version> (<date>)` and set `version` in `Cargo.toml`.
-2. Commit, tag `v<version>` and push the tag. Or make the release on GitHub, which makes the tag, with an empty text:
+1. Run `tests/axe/run.sh`.
+2. Check that `docs/src/migrate.py` and the [migration guides](docs/src/guide/migrating.md) are up to date. Go through
+   "Unreleased" in `CHANGELOG.md`: does ombryt now have something that the script leaves out, lists under "Left for you"
+   or works around, or that the guides call missing? Does the script need a newer ombryt than it asks for? Change the
+   script, its sites in `tests/migrate/` and the guides together, and run `tests/migrate/run.sh`.
+3. Rename "Unreleased" in `CHANGELOG.md` to `## <version> (<date>)` and set `version` in `Cargo.toml`.
+4. Commit, tag `v<version>` and push the tag. Or make the release on GitHub, which makes the tag, with an empty text:
    `https://github.com/Hexagon/ombryt/releases/new?tag=v<version>&target=main&title=v<version>&prerelease=1`. It is a
    pre-release until the workflow has added the files, and then becomes the latest.
 

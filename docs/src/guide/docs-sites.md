@@ -6,7 +6,8 @@ nav_order: 9
 
 ombryt has a built-in theme for documentation. A project needs a folder of markdown; the theme brings the layout,
 the navigation, search, highlighting and light and dark modes. These pages are made with it. The
-[other built-in themes](/themes/) are the same theme with another look.
+[other built-in themes](/themes/) are the same theme with another look, and [`product`](/guide/product-sites/) adds a
+front page for a product.
 
 ## A folder you already have
 
@@ -299,8 +300,9 @@ Then pick "GitHub Actions" as the source under Settings → Pages. A custom doma
 | Input | Default | |
 | ----- | ------- | - |
 | `path` | `docs` | the directory with `ombryt.toml`, or [a folder of markdown](#a-folder-you-already-have) |
-| `version` | `latest` | the ombryt version, such as `0.5.0` |
+| `version` | `latest` | the ombryt version, such as `0.6.0` |
 | `strict` | `true` | fail on broken links |
+| `silent` | `false` | leave out the [recommendations](/guide/seo-and-ai/#recommendations) |
 | `deploy` | `true` | `false` builds (and checks) without deploying, for pull requests |
 | `url` | the site's | override `site.url`, e.g. for a preview. Without either, the address GitHub Pages has for the repository |
 
@@ -323,7 +325,7 @@ checks it against its checksums and its build provenance, and puts it on the `PA
 
 ```yaml
 steps:
-  - uses: actions/checkout@v4
+  - uses: actions/checkout@v7
     with:
       fetch-depth: 0   # for "Last updated"
   - uses: Hexagon/ombryt@v0
@@ -334,7 +336,7 @@ steps:
 
 | Input | Default | What it does |
 | ----- | ------- | ------------ |
-| `version` | `latest` | the version to install, such as `0.5.0` |
+| `version` | `latest` | the version to install, such as `0.6.0` |
 | `verify-attestation` | `true` | check the build provenance with `gh attestation verify` |
 | `token` | `github.token` | the token `gh` uses for that check |
 
