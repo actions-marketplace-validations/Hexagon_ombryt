@@ -8,9 +8,18 @@ its section, and puts the section in the release notes.
 
 ## Unreleased
 
+- The documentation is in sections, with a menu that folds. "Feeds, SEO and highlighting" is divided between the pages on
+  content, templates, search engines and search, and all that publishes a site is in
+  [Deploying](https://ombryt.56k.guru/guide/deploying/). The old addresses still work.
+
+## 0.7.0 (2026-12-26)
+
 - A new built-in theme, [`product`](https://ombryt.56k.guru/guide/product-sites/), for the site of a product or project.
   It is the docs theme with a front page that is written as data: a hero with buttons, cards, screenshots, questions and
   a last call to action. `ombryt init my-site --theme product` makes one. Other themes and sites are as before.
+- A layout can have a [markdown version](https://ombryt.56k.guru/guide/seo-and-ai/#markdown-for-ai-agents): `recipe.md`
+  next to `recipe.html` in `_includes/` writes what the layout shows from the front matter, for `llms-full.txt`, the
+  page's `.md` and the search index. The product theme has one. Nothing changes for a site without such a file.
 - `cargo install ombryt --locked` no longer warns that serde 1.0.229 is yanked: `Cargo.lock` has 1.0.230.
 - The reusable docs workflow uses the current versions of GitHub's actions, so its runs no longer warn about Node.js 20.
   Sites need no change. In a workflow of your own, `actions/upload-pages-artifact` leaves out files whose names start
